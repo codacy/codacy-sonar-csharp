@@ -31,4 +31,6 @@ USER docker
 # Should make the image even more "read-only".
 ENV DOTNET_EnableDiagnostics=0
 
+ENV DOTNET_PROCESSOR_COUNT=1
+
 ENTRYPOINT [ "dotnet", "/opt/docker/bin/Analyzer.dll" ]
