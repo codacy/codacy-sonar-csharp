@@ -36,7 +36,7 @@ namespace CodacyCSharp.Analyzer.Runner
         // with AddSyntaxTrees reuse its bound references.
         public static Compilation CreateBaseCompilation() =>
             CSharpCompilation.Create(
-                "srcassembly",
+                "srcassembly.dll",
                 references: frameworkMetadataReferences,
                 options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
