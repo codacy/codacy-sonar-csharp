@@ -110,39 +110,35 @@ namespace CodacyCSharp.Analyzer
 
         protected override async Task Analyze(CancellationToken cancellationToken)
         {
-            // Process files concurrently for better performance
-            var fileAnalysisTasks = Config.Files
-                .Where(file => file.EndsWith(".cs")) // only analyze C# files
-                .Select(file => Analyze(file, cancellationToken));
+            // Every file is compiled on its own, but on top of one base compilation that holds the
+            // framework references, so they are loaded and bound once per run instead of once per file.
+            // Files run one at a time: only one file's compilation is in memory, whatever the number of files.
+            var baseCompilation = CompilationHelper.CreateBaseCompilation();
 
-            await Task.WhenAll(fileAnalysisTasks);
+            foreach (var file in Config.Files.Where(file => file.EndsWith(csharpExtension)))
+            {
+                await Analyze(baseCompilation, file, cancellationToken);
+            }
         }
 
-        public async Task Analyze(string file, CancellationToken cancellationToken)
+        private async Task Analyze(Compilation baseCompilation, string file, CancellationToken cancellationToken)
         {
             try
             {
-                var solution = CompilationHelper.GetSolutionFromFile(DefaultSourceFolder + file);
-                var compilation = await solution.Projects.First().GetCompilationAsync();
-
-                // Parallelize diagnostics fetching
+                var syntaxTree = CompilationHelper.ParseFile(DefaultSourceFolder + file);
+                var compilation = baseCompilation.AddSyntaxTrees(syntaxTree);
                 var diagnostics = await diagnosticsRunner.GetDiagnostics(compilation, cancellationToken);
 
-                Parallel.ForEach(diagnostics, diagnostic =>
+                foreach (var diagnostic in diagnostics.Where(diagnostic => !IsInBlacklist(diagnostic.Id)))
                 {
-                    var result = new CodacyResult
+                    Console.WriteLine(new CodacyResult
                     {
                         Filename = file,
                         PatternId = diagnostic.Id,
                         Message = diagnostic.GetMessage(),
                         Line = diagnostic.Location != Location.None ? diagnostic.Location.GetLineNumberToReport() : 1
-                    };
-
-                    if (!IsInBlacklist(diagnostic.Id))
-                    {
-                        Console.WriteLine(result);
-                    }
-                });
+                    });
+                }
             }
             catch (Exception e)
             {

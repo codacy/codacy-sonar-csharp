@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 
 namespace CodacyCSharp.Analyzer.Runner
@@ -31,21 +32,19 @@ namespace CodacyCSharp.Analyzer.Runner
                 .ToList();
         }
 
-        public static Solution GetSolutionFromFile(string filePath)
-        {
-            using (var workspace = new AdhocWorkspace())
-            {
-                var file = new FileInfo(filePath);
-                var project = workspace.CurrentSolution
-                    .AddProject("srcassembly", "srcassembly.dll", LanguageNames.CSharp)
-                    .AddMetadataReferences(frameworkMetadataReferences);
+        // The same assembly name, references and options for every file. Compilations derived from it
+        // with AddSyntaxTrees reuse its bound references.
+        public static Compilation CreateBaseCompilation() =>
+            CSharpCompilation.Create(
+                "srcassembly.dll",
+                references: frameworkMetadataReferences,
+                options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-                using (var fileStream = File.Open(file.FullName, FileMode.Open, FileAccess.Read))
-                {
-                    var document = project.AddDocument(file.Name, SourceText.From(fileStream));
-                    project = document.Project;
-                    return project.Solution;
-                }
+        public static SyntaxTree ParseFile(string filePath)
+        {
+            using (var fileStream = File.Open(filePath, FileMode.Open, FileAccess.Read))
+            {
+                return CSharpSyntaxTree.ParseText(SourceText.From(fileStream), CSharpParseOptions.Default, filePath);
             }
         }
     }
